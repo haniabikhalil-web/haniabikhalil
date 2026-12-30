@@ -8,26 +8,55 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // ---------- Personal / Professional tabs (About page only) ----------
-  const tabBtns = document.querySelectorAll('.tab-btn');
+  // ---------- About page tabs ----------
+  const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
   const tabPanels = document.querySelectorAll('.tab-panel');
+  const aboutHeading = document.getElementById('about-heading');
+  let mapDrawn = false;
   if (tabBtns.length && tabPanels.length) {
-    tabBtns.forEach(btn => {
+    const showTab = (btn) => {
+      const target = btn.getAttribute('data-tab');
+      tabBtns.forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+        b.tabIndex = on ? 0 : -1;
+      });
+      tabPanels.forEach(p => p.classList.toggle('active', p.id === target));
+      if (aboutHeading && btn.dataset.heading) aboutHeading.textContent = btn.dataset.heading;
+      // The map can only size itself once its panel is visible
+      if (target === 'personal-panel') drawMap();
+    };
+    tabBtns.forEach((btn, i) => {
       btn.addEventListener('click', () => {
-        const target = btn.getAttribute('data-tab');
-        tabBtns.forEach(b => b.classList.toggle('active', b === btn));
-        tabPanels.forEach(p => p.classList.toggle('active', p.id === target));
+        showTab(btn);
+        history.replaceState(null, '', '#' + btn.getAttribute('data-tab').replace('-panel', ''));
+      });
+      btn.addEventListener('keydown', (e) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        const next = tabBtns[(i + step + tabBtns.length) % tabBtns.length];
+        next.focus();
+        next.click();
       });
     });
-    // Deep links: /about/#professional or /about/#personal
-    const wanted = (location.hash || '').replace('#', '');
-    const hashBtn = Array.from(tabBtns).find(b => b.getAttribute('data-tab') === wanted + '-panel');
-    if (hashBtn) hashBtn.click();
+    // Deep links: /about/#professional, #education, #entrepreneurship, #personal
+    const showFromHash = () => {
+      const wanted = location.hash.replace('#', '') + '-panel';
+      const hashBtn = tabBtns.find(b => b.getAttribute('data-tab') === wanted);
+      if (hashBtn) showTab(hashBtn);
+    };
+    showFromHash();
+    window.addEventListener('hashchange', showFromHash);
   }
 
   // ---------- World map (About page only) ----------
-  const mapEl = document.getElementById('world-map');
-  if (mapEl && window.jsVectorMap) {
+  function drawMap() {
+    const mapEl = document.getElementById('world-map');
+    if (mapDrawn || !mapEl || !window.jsVectorMap) return;
+    mapDrawn = true;
+
     // Countries Hani has lived in
     const livedIn = ['LB', 'AE', 'IT', 'FR', 'SG'];
     // Countries visited but not lived in
